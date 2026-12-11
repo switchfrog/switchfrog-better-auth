@@ -13,8 +13,6 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    env:
-      VERIFIED_PACKAGE: ${{ runner.temp }}/switchfrog-better-auth.tgz
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -23,8 +21,10 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: 22.14.0
-      - name: Retain minimum consumer runtime
-        run: printf '%s\n' "SWITCHFROG_BETTER_AUTH_NODE22=$(command -v node)" >> "$GITHUB_ENV"
+      - name: Retain minimum consumer runtime and verified archive path
+        run: |
+          printf '%s\n' "SWITCHFROG_BETTER_AUTH_NODE22=$(command -v node)" >> "$GITHUB_ENV"
+          printf '%s\n' "VERIFIED_PACKAGE=$RUNNER_TEMP/switchfrog-better-auth.tgz" >> "$GITHUB_ENV"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version-file: .nvmrc

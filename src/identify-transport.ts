@@ -112,7 +112,7 @@ export function createIdentityVerifier({
     const timer = setTimeout(() => controller.abort(), 5_000);
     let response: Response | undefined;
     try {
-      response = await fetch(url, {
+      const init = {
         method: "POST",
         headers: {
           Authorization: `Bearer ${key}`,
@@ -124,7 +124,8 @@ export function createIdentityVerifier({
         redirect: "manual",
         signal: controller.signal,
         ...cache,
-      });
+      } as const;
+      response = await fetch(url, init);
       if (controller.signal.aborted) return { status: "unavailable" };
       if (response.status >= 300 && response.status < 400)
         return { status: "rejected", reason: "invalid_response" };
