@@ -1,12 +1,9 @@
 import type { BetterAuthPlugin } from "better-auth";
-import {
-  APIError,
-  createAuthEndpoint,
-  sensitiveSessionMiddleware,
-} from "better-auth/api";
+import { APIError, createAuthEndpoint, sensitiveSessionMiddleware } from "better-auth/api";
 import { z } from "zod";
 
-import { computeIdentityDigest } from "./identity-digest";
+import { createIdentityVerifier } from "./identify-transport";
+import { computeIdentityDigest, resolveSessionIdentity } from "./identity-digest";
 
 const identifyBody = z
   .object({
@@ -16,12 +13,12 @@ const identifyBody = z
   .strict();
 
 export function switchfrog(
-  options: Readonly<{ siteSecretKey: string }>,
-): BetterAuthPlugin {
-  const siteSecretKey = options.siteSecretKey.trim();
-  if (!siteSecretKey.startsWith("sf_sk_") || siteSecretKey.length === 6) {
-    throw new TypeError("siteSecretKey must be a Switchfrog Site secret key");
-  }
+  options: Readonly<{
+    secretKey: string;
+    apiUrl?: string;
+  }>,
+) {
+  const verifyIdentity = createIdentityVerifier(options);
 
   return {
     id: "switchfrog",
@@ -36,14 +33,13 @@ export function switchfrog(
         },
         async (ctx) => {
           const { session, user } = ctx.context.session;
-          const activeOrganizationId = (
-            session as typeof session & { activeOrganizationId?: unknown }
-          ).activeOrganizationId;
-          const accountId =
-            typeof activeOrganizationId === "string" &&
-            activeOrganizationId.trim().length > 0
-              ? activeOrganizationId
-              : null;
+          const identity = resolveSessionIdentity(user.id, session);
+          if (!identity) {
+            throw new APIError("FORBIDDEN", {
+              message: "Better Auth identity could not be confirmed",
+            });
+          }
+          const { actorId, effectiveUserId, accountId } = identity;
 
           if (accountId !== null) {
             let member: unknown = null;
@@ -51,7 +47,7 @@ export function switchfrog(
               member = await ctx.context.adapter.findOne({
                 model: "member",
                 where: [
-                  { field: "userId", value: user.id },
+                  { field: "userId", value: effectiveUserId },
                   { field: "organizationId", value: accountId },
                 ],
               });
@@ -65,7 +61,7 @@ export function switchfrog(
             }
           }
 
-          const identityDigest = await computeIdentityDigest(user.id, accountId);
+          const identityDigest = await computeIdentityDigest(actorId, effectiveUserId, accountId);
           if (identityDigest !== ctx.body.expectedIdentityDigest) {
             throw APIError.from("PRECONDITION_FAILED", {
               code: "SWITCHFROG_IDENTITY_CHANGED",
@@ -73,54 +69,33 @@ export function switchfrog(
             });
           }
 
-          let response: Response;
-          try {
-            response = await fetch("https://api.switchfrog.com/v1/identify", {
-              method: "POST",
-              headers: {
-                authorization: `Bearer ${siteSecretKey}`,
-                "content-type": "application/json",
+          const result = await verifyIdentity(ctx.body.sessionToken, actorId, accountId);
+          if (result.status === "verified" || result.status === "mismatch") {
+            return { status: result.status, sessionId: result.sessionId };
+          }
+          if (result.status === "missing") return result;
+          if (result.status === "rate_limited") {
+            throw new APIError(
+              "TOO_MANY_REQUESTS",
+              {
+                code: "SWITCHFROG_IDENTITY_RATE_LIMITED",
+                message: "Too many Switchfrog identity checks",
               },
-              body: JSON.stringify({
-                sessionToken: ctx.body.sessionToken,
-                userId: user.id,
-                ...(accountId === null ? {} : { accountId }),
-              }),
-              redirect: "error",
-              signal: AbortSignal.timeout(5000),
-            });
-          } catch {
-            throw new APIError("BAD_GATEWAY", {
+              result.retryAfterSeconds === undefined
+                ? undefined
+                : { "Retry-After": String(result.retryAfterSeconds) },
+            );
+          }
+          if (result.status === "rejected") {
+            ctx.context.logger.warn("Switchfrog identity check rejected", { reason: result.reason });
+            throw APIError.from("BAD_GATEWAY", {
+              code: "SWITCHFROG_IDENTITY_CHECK_REJECTED",
               message: "Switchfrog identity association failed",
             });
           }
-
-          const body: unknown = await response.json().catch(() => null);
-          if (
-            response.status === 409 &&
-            typeof body === "object" &&
-            body !== null &&
-            "error" in body &&
-            body.error === "session_reinit_required"
-          ) {
-            throw APIError.from("CONFLICT", {
-              code: "SWITCHFROG_SESSION_REINIT_REQUIRED",
-              message: "Switchfrog session reinitialization required",
-            });
-          }
-          if (
-            response.status !== 200 ||
-            typeof body !== "object" ||
-            body === null ||
-            !("status" in body) ||
-            body.status !== "accepted"
-          ) {
-            throw new APIError("BAD_GATEWAY", {
-              message: "Switchfrog identity association failed",
-            });
-          }
-
-          return { status: "accepted" as const };
+          throw new APIError("BAD_GATEWAY", {
+            message: "Switchfrog identity association failed",
+          });
         },
       ),
     },

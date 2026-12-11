@@ -1,0 +1,46 @@
+name: Publish verified package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22.14.0
+      - name: Retain minimum consumer runtime and verified archive path
+        run: |
+          printf '%s\n' "SWITCHFROG_BETTER_AUTH_NODE22=$(command -v node)" >> "$GITHUB_ENV"
+          printf '%s\n' "VERIFIED_PACKAGE=$RUNNER_TEMP/switchfrog-better-auth.tgz" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+      - name: Require a matching version tag
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+          assert.equal(process.env.GITHUB_REF_TYPE, 'tag', 'Dispatch this workflow on a version tag.');
+          assert.equal(process.env.GITHUB_REF_NAME, `v${version}`, 'The tag must match package.json.');
+          JS
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Verify the release artifact
+        run: SWITCHFROG_BETTER_AUTH_OUTPUT_TARBALL="$VERIFIED_PACKAGE" pnpm verify
+      - name: Publish the verified artifact
+        run: npm publish "$VERIFIED_PACKAGE" --access public --provenance

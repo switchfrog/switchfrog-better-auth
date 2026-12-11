@@ -1,0 +1,5 @@
+# ABOUTME: Keeps standalone Better Auth builds on the reviewed dependency-script policy.
+# ABOUTME: Uses esbuild's packaged platform binary without running its install script.
+verifyDepsBeforeRun: false
+allowBuilds:
+  esbuild: false

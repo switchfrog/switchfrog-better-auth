@@ -4,20 +4,23 @@ import { dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
-import { getMigrations } from "better-auth/db/migration";
 import { toNodeHandler } from "better-auth/node";
 
 import { createExampleAuth } from "./auth.js";
 
 const exampleRoot = dirname(fileURLToPath(import.meta.url));
 
-export async function startExampleServer(options: Readonly<{
-  authOrigin?: string;
-  betterAuthSecret: string;
-  port?: number;
-  publishableKey: string;
-  siteSecretKey: string;
-}>) {
+export async function startExampleServer(
+  options: Readonly<{
+    authOrigin?: string;
+    betterAuthSecret: string;
+    port?: number;
+    publishableKey: string;
+    secretKey: string;
+    apiUrl?: string;
+    src?: string;
+  }>,
+) {
   const database = new DatabaseSync(":memory:");
   let closePromise: Promise<void> | undefined;
   let authHandler: ReturnType<typeof toNodeHandler> | undefined;
@@ -29,7 +32,12 @@ export async function startExampleServer(options: Readonly<{
         const url = new URL(request.url ?? "/", `http://${host}`);
         if (request.method === "GET" && url.pathname === "/") {
           response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-          response.end(readFileSync(join(exampleRoot, "index.html")));
+          const html = readFileSync(join(exampleRoot, "index.html"), "utf8");
+          const script = (options.src ?? "https://api.switchfrog.com/sdk/v2.js")
+            .replaceAll("&", "&amp;")
+            .replaceAll('"', "&quot;");
+          const preload = `<script id="switchfrog-sdk-v2" async src="${script}"></script>`;
+          response.end(html.replace("<!-- SWITCHFROG_HOSTED_SDK -->", preload));
           return;
         }
         if (request.method === "GET" && url.pathname === "/client.js") {
@@ -42,7 +50,12 @@ export async function startExampleServer(options: Readonly<{
         }
         if (request.method === "GET" && url.pathname === "/config.json") {
           response.writeHead(200, { "content-type": "application/json; charset=utf-8" });
-          response.end(JSON.stringify({ publishableKey: options.publishableKey }));
+          response.end(
+            JSON.stringify({
+              publishableKey: options.publishableKey,
+              ...(options.apiUrl === undefined ? {} : { apiUrl: options.apiUrl }),
+            }),
+          );
           return;
         }
         if (url.pathname.startsWith("/api/auth/")) {
@@ -78,14 +91,14 @@ export async function startExampleServer(options: Readonly<{
     }
     const origin = `http://127.0.0.1:${address.port}`;
     const authOrigin = options.authOrigin ?? origin;
-    const auth = createExampleAuth({
+    const auth = await createExampleAuth({
       baseURL: authOrigin,
       betterAuthSecret: options.betterAuthSecret,
       database,
-      siteSecretKey: options.siteSecretKey,
+      secretKey: options.secretKey,
+      apiUrl: options.apiUrl,
     });
     authHandler = toNodeHandler(auth);
-    await (await getMigrations(auth.options)).runMigrations();
     return { close, origin };
   } catch (error) {
     await close().catch(() => undefined);
@@ -108,7 +121,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     betterAuthSecret: required("BETTER_AUTH_SECRET"),
     port,
     publishableKey: required("SWITCHFROG_PUBLISHABLE_KEY"),
-    siteSecretKey: required("SWITCHFROG_SITE_SECRET_KEY"),
+    secretKey: required("SWITCHFROG_SITE_SECRET_KEY"),
+    ...(process.env.SWITCHFROG_SDK_SRC === undefined ? {} : { src: process.env.SWITCHFROG_SDK_SRC }),
+    ...(process.env.SWITCHFROG_API_URL === undefined
+      ? {}
+      : { apiUrl: process.env.SWITCHFROG_API_URL }),
   });
   const stop = () =>
     void example.close().catch(() => {

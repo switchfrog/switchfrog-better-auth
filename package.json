@@ -1,25 +1,28 @@
 {
   "name": "@switchfrog/better-auth",
   "version": "0.1.0",
-  "description": "Automatic Switchfrog session identity for Better Auth",
+  "description": "Switchfrog SDK v2 identity integration for Better Auth",
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "default": "./dist/index.js"
     },
     "./client": {
       "types": "./dist/client.d.ts",
-      "import": "./dist/client.js"
+      "default": "./dist/client.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
   "scripts": {
     "build": "tsdown",
     "dev": "pnpm build && tsc --project example/tsconfig.json && tsdown --config example/tsdown.config.mjs && node --env-file-if-exists=.env --import tsx example/server.ts",
-    "test": "vitest run tests/server.spec.ts tests/client.spec.ts",
+    "test": "vitest run --no-fsModuleCache tests/server.spec.ts tests/client-v2.spec.ts tests/client-types.spec.ts tests/example-auth.spec.ts",
     "typecheck": "tsc --noEmit",
     "smoke:canary": "tsx --test tests/package-golden-path.spec.ts",
     "verify:package": "tsx --test tests/package-golden-path.spec.ts",
@@ -27,23 +30,26 @@
     "prepack": "pnpm build"
   },
   "peerDependencies": {
-    "better-auth": ">=1.6.29 <2"
+    "better-auth": ">=1.7.17 <2"
   },
   "dependencies": {
-    "zod": "4.6.5"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@playwright/test": "1.63.0",
-    "@types/node": "22.20.3",
-    "better-auth": "1.6.29",
-    "publint": "0.3.24",
-    "tsdown": "0.23.0",
-    "tsx": "4.23.13",
-    "typescript": "6.0.3",
-    "vitest": "4.1.11"
+    "@playwright/test": "1.65.2",
+    "@types/node": "26.6.6",
+    "@typescript/native": "npm:typescript@7.0.2",
+    "better-auth": "1.7.17",
+    "publint": "0.3.25",
+    "tsdown": "0.23.8",
+    "tsx": "4.23.15",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "vite": "8.3.6",
+    "vitest": "5.1.0"
   },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "provenance": true
   },
   "repository": {
     "type": "git",
@@ -56,9 +62,10 @@
   "engines": {
     "node": ">=22.14"
   },
-  "packageManager": "pnpm@10.34.5",
+  "packageManager": "pnpm@12.24.0",
   "volta": {
-    "node": "22.23.2",
-    "pnpm": "10.34.5"
-  }
+    "node": "24.22.2"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts"
 }
