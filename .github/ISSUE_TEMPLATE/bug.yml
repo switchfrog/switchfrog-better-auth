@@ -1,0 +1,28 @@
+name: Bug or installation problem
+description: Report a reproducible integration problem.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For vulnerabilities, follow SECURITY.md instead. Do not include Site secrets, tokens, cookies, or customer identity.
+  - type: input
+    id: versions
+    attributes:
+      label: Versions and runtime
+      description: Integration version or commit, Better Auth version, Node version, framework, and browser.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction
+      description: Share the smallest configuration and steps using synthetic data. Note whether you use organizations or consent control.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+      description: Include sanitized status codes and diagnostics. Explain whether the standalone example reproduces it.
+    validations:
+      required: true

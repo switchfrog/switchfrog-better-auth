@@ -1,142 +1,122 @@
 # Switchfrog for Better Auth
 
-`@switchfrog/better-auth` automatically starts Switchfrog browser observation and associates an authenticated Better Auth user and active organization with the current Switchfrog session.
+Associate the signed-in Better Auth user with the current Switchfrog SDK v2 Session. The browser plugin follows your Better Auth session, and the server plugin verifies the association with Switchfrog after reading the authoritative Better Auth session.
 
-The npm package is not published yet. To try the integration now, [run the example](#run-the-example). After publication, install it with:
+Requires Switchfrog SDK v2, Better Auth 1.7.17 or later in 1.x, and Node 22.14 or later for Node applications. The package is ESM. On supported Node versions, `require()` can also load its exports.
+
+## Install the adapter
+
+From a checkout of this v2 source, use the Node and pnpm versions pinned in the repository to build the installable tarball:
 
 ```sh
-pnpm add @switchfrog/better-auth
+pnpm install --frozen-lockfile
+pnpm pack
 ```
 
-Better Auth >=1.6.29 and <2 is supported.
+In your Better Auth application, install the resulting file:
 
-## Server
+```sh
+npm install /path/to/switchfrog-better-auth-0.1.0.tgz
+```
 
-Configure the server plugin beside your other Better Auth plugins:
+Once version 0.1.0 is on the npm registry, you can use `npm install @switchfrog/better-auth@0.1.0` directly. The plugin works with the hosted Switchfrog browser SDK and verifies identity through the v2 HTTP API. Neither the Browser nor Server SDK npm package is required.
+
+## Add the plugins
+
+In your application's Better Auth server configuration, add the plugin alongside your other auth plugins. Load `secretKey` from server configuration.
 
 ```ts
 import { betterAuth } from "better-auth";
-import { organization } from "better-auth/plugins";
 import { switchfrog } from "@switchfrog/better-auth";
 
 export const auth = betterAuth({
-  plugins: [
-    organization(),
-    switchfrog({
-      siteSecretKey: process.env.SWITCHFROG_SITE_SECRET_KEY!,
-    }),
-  ],
+  ...authOptions,
+  plugins: [...(authOptions.plugins ?? []), switchfrog({ secretKey })],
 });
 ```
 
-`siteSecretKey` is a Site secret key. Keep it on the server and set `SWITCHFROG_SITE_SECRET_KEY` in the server environment.
-
-## Client
-
-Configure the client plugin once:
+In your application's Better Auth client configuration, add the client plugin.
 
 ```ts
 import { createAuthClient } from "better-auth/client";
-import { organizationClient } from "better-auth/client/plugins";
 import { switchfrogClient } from "@switchfrog/better-auth/client";
 
 export const authClient = createAuthClient({
-  plugins: [
-    organizationClient(),
-    switchfrogClient({
-      publishableKey: "sf_pk_your_publishable_key",
-    }),
-  ],
+  ...authClientOptions,
+  plugins: [...(authClientOptions.plugins ?? []), switchfrogClient()],
 });
 ```
 
-`publishableKey` is browser-visible and begins with `sf_pk_`.
+Initialize the hosted SDK and attach the adapter once from your browser application's entry point. Copy the SDK URL and publishable key from the same Site. The following example starts collection immediately. For CMP installations, pass `{ autoStart: false }` to `init()` and apply the visitor’s choice with the [consent guide](https://docs.switchfrog.com/sdk/consent-and-stop).
 
-## Optional consent control
-
-See the [consent guide](https://docs.switchfrog.com/guides/consent) for CMP provider recipes.
-
-Set `waitForConsent: true` when your consent management platform (CMP) controls this deployment:
-
-```ts
-switchfrogClient({
-  publishableKey: "sf_pk_your_publishable_key",
-  waitForConsent: true,
-});
+```js
+const script = document.createElement("script");
+script.src = "https://api.switchfrog.com/sdk/v2.js";
+script.async = true;
+script.onload = () => {
+  const sdk = window.Switchfrog;
+  sdk.init("sf_pk_your_publishable_key");
+  authClient.switchfrog.attach(sdk);
+};
+document.head.appendChild(script);
 ```
 
-Configure the wait before any installer can start Switchfrog. The adapter loads the hosted script, but does not read its identity cache, hash identity, start collection, or associate a user while held. Better Auth continues its own authentication and session requests.
+If your application already initializes the SDK, call `authClient.switchfrog.attach(sdk)` there. Keep the adapter attached during temporary collection pauses. Call the returned detach function on teardown or before switching Sites.
 
-After the hosted SDK has loaded, use the same client in your CMP bridge:
+### Optional npm browser loader
+
+When your application uses `@switchfrog/browser`, the loader exposes the same SDK object. Use one browser initializer per page.
 
 ```ts
-const client = window.Switchfrog.init("sf_pk_your_publishable_key");
+import { loadSwitchfrog } from "@switchfrog/browser";
 
-async function applyCollectionPermission(allowed: boolean) {
-  if (allowed) await client.optIn();
-  else await client.optOut();
+const sdk = await loadSwitchfrog();
+if (sdk) {
+  sdk.init("sf_pk_your_publishable_key");
+  authClient.switchfrog.attach(sdk);
 }
 ```
 
-Install your CMP's continuing change listener and apply its current decision on every page, including a saved decision. Call `applyCollectionPermission` with that decision when the SDK becomes available; reread it after any asynchronous script loading. The omitted init option above reuses the adapter's held client. A saved SDK approval does not release a new page configured with `waitForConsent: true`.
+### React and Next.js
 
-`optOut()` blocks immediately, aborts pending association requests, and clears the adapter's identity cache. `optIn()` starts collection and asks Better Auth to reread the current session. An already signed-in user is associated with the new Switchfrog session without logging in again. Auth results captured during the hold are discarded. `reset()` handles identity changes and does not grant permission.
+Create the auth client with `better-auth/react`. In the client component that owns the integration, attach in an effect and return its cleanup.
 
-The SDK remembers withdrawal and coordinates tabs when localStorage works. If storage fails, the current page still enforces its choice in memory, but persistence and deletion across pages cannot be guaranteed. Keep the initial wait and apply your CMP's current decision on every page. The adapter's digest cache is only a synchronization hint; it cannot grant permission or supply identity.
+```tsx
+useEffect(() => authClient.switchfrog.attach(Switchfrog), []);
+```
 
-Use the current hosted SDK in every installer. A runtime missing the consent methods must be upgraded and the page reloaded. Omitting `waitForConsent` preserves automatic startup, subject to a saved withdrawal. Explicitly conflicting initialization options throw a setup error. If the script download itself must wait, delay loading the integration through your CMP too.
+### Vue and Nuxt
+
+Create the auth client with `better-auth/vue`. Attach from your browser-only entry point or a client plugin. For a component-owned integration, call the detach function when the component unmounts.
+
+## Consent
+
+Use the [CMP integration example](https://docs.switchfrog.com/sdk/consent-and-stop#apply-the-cmp-decision) when your consent manager controls collection. Keep the Better Auth adapter attached while collection is stopped. It applies the current resolved auth state once a Switchfrog Session is available.
+
+## Identity behavior
+
+The adapter sends the Better Auth user ID. If you use the Better Auth Organization plugin, it also sends the active Organization ID as the Switchfrog Account ID after the server confirms membership. During impersonation, the original actor is the Switchfrog user and membership is checked for the effective user.
+
+By default, signing out resets the current Session's signed-in identity. To start a new anonymous Session when someone signs out on a shared device, configure `switchfrogClient({ resetSessionOnSignOut: true })`.
+
+The adapter leaves collection to Switchfrog and your consent manager. Its server endpoint requires a current Better Auth session and checks that it still matches the identity the browser observed. If the server requests Session confirmation, the adapter awaits one forced token refresh and retries the identity check once with any confirmed token.
+
+## Options
+
+| Plugin | Option | Description |
+| --- | --- | --- |
+| Server | `secretKey: string` | Site secret key. Keep it in server configuration. |
+| Server | `apiUrl?: string` | Alternate Switchfrog API base URL. The default is `https://api.switchfrog.com`. |
+| Client | `resetSessionOnSignOut?: boolean` | Start a new anonymous Session after a confirmed sign-out. Defaults to `false`. |
+
+Read the [integration guide](https://docs.switchfrog.com/sdk/integrations/better-auth) for identity and consent details.
 
 ## Run the example
 
-The runnable [example](./example) uses Better Auth email and password sign-in with organizations.
+Use the Node version in `.nvmrc` and the pnpm version in `package.json`. Set the local example values listed in `.env.example`, then run `pnpm dev`. The example uses a temporary SQLite database and exposes a consent panel when you open it with `?consent-demo`.
 
-Clone this repository and open its root:
+## Verify and release
 
-```sh
-git clone https://github.com/switchfrog/switchfrog-better-auth.git
-cd switchfrog-better-auth
-pnpm install --frozen-lockfile
-cp .env.example .env
-```
+Run `pnpm install --frozen-lockfile`, `pnpm exec playwright install chromium`, then `pnpm verify`. The adapter calls the v2 identity endpoint directly. You can use the hosted browser SDK or the npm loader in your application. The publish workflow runs the same package verifier and publishes its resulting archive with npm provenance.
 
-Set the three values, then run `pnpm dev`.
-
-Open `/?consent-demo` to try the optional consent bridge. The permission selector starts with no decision and keeps Switchfrog held. Select **Allow** to start, **Deny or withdraw** to stop, then **Allow** again to reassociate the current signed-in user. This selector demonstrates CMP wiring; it is not a CMP or consent evidence. The ordinary example URL keeps automatic startup.
-
-## Verify
-
-Install Chromium, then run the package checks:
-
-```sh
-pnpm exec playwright install chromium
-pnpm verify
-```
-
-## Production canary
-
-**Warning:** This sends synthetic identity and session traffic to production. Run it only against an approved, isolated canary origin.
-
-Set these four gate variables with your approved canary configuration, then run `pnpm smoke:canary`:
-
-- `SWITCHFROG_BETTER_AUTH_CANARY=production`
-- `SWITCHFROG_CANARY_ORIGIN`
-- `SWITCHFROG_PUBLISHABLE_KEY`
-- `SWITCHFROG_SITE_SECRET_KEY`
-
-## Runtime behavior
-
-The client loads `https://api.switchfrog.com/sdk/v1.js` at runtime instead of bundling it. After an error-free initial Better Auth session read, Switchfrog starts observation. An anonymous session stays anonymous until login associates the current Switchfrog session with the authenticated identity.
-
-The client calls `reset()` on logout or when the user or active organization changes or is removed. A normal session refresh does not reset the session.
-
-The browser does not supply identity. The server derives the user and active organization from the authoritative Better Auth session, checks current membership, and then associates the identity. Identity labels Switchfrog telemetry. It does not authorize application actions.
-
-Switchfrog failures do not change Better Auth authentication, session state, redirects, sign-in, sign-out, or organization selection.
-
-## Content security policy
-
-For a restrictive Content Security Policy, allow `https://api.switchfrog.com` in `script-src` and `connect-src`. If you define `script-src-elem`, allow it there too.
-
-## Contributing
-
-This repository is published from Switchfrog's canonical source. [Open an issue](https://github.com/switchfrog/switchfrog-better-auth/issues) to report a bug or ask an installation question. We don't accept pull requests from outside collaborators. Published commits and releases remain permanent public references.
+This project is licensed under [Apache-2.0](./LICENSE).

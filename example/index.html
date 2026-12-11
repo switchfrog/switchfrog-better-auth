@@ -1,19 +1,262 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
     <title>Switchfrog Better Auth example</title>
-    <style>label { display: inline-block; }</style>
+    <!-- SWITCHFROG_HOSTED_SDK -->
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: system-ui, sans-serif;
+        color: #20342b;
+        background: #f6f8f5;
+        accent-color: #176b45;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 48px 24px;
+      }
+      header {
+        margin-bottom: 32px;
+      }
+      h1 {
+        margin: 0 0 12px;
+        font-size: clamp(1.7rem, 4vw, 2.5rem);
+        line-height: 1.15;
+        letter-spacing: -0.025em;
+        text-wrap: balance;
+      }
+      h2,
+      legend {
+        font-size: 1.15rem;
+        font-weight: 650;
+      }
+      h2 {
+        margin: 0 0 20px;
+      }
+      p {
+        max-width: 68ch;
+        line-height: 1.6;
+        margin: 0 0 16px;
+      }
+      a {
+        color: #176b45;
+        text-underline-offset: 3px;
+      }
+      a:hover {
+        color: #0d4b2e;
+      }
+      ::selection {
+        color: #102c1e;
+        background: #c8e6d2;
+      }
+      :focus-visible {
+        outline: 3px solid #287b55;
+        outline-offset: 3px;
+      }
+      .summary {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px 32px;
+        padding: 24px;
+        margin: 0;
+        background: #eaf0e9;
+        border-radius: 12px;
+      }
+      dt {
+        font-size: 0.85rem;
+        color: #45604f;
+        margin-bottom: 6px;
+      }
+      dd {
+        margin: 0;
+        font-size: 0.95rem;
+        font-weight: 600;
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+      }
+      #status {
+        display: block;
+        min-height: 3.5rem;
+        padding: 16px 0;
+        line-height: 1.5;
+      }
+      #status[data-error="true"] {
+        color: #9b2922;
+      }
+      fieldset {
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+      #consent-demo {
+        padding: 24px 0;
+        border-top: 1px solid #cbd6cd;
+      }
+      #consent-demo legend {
+        padding-top: 24px;
+        margin-bottom: 12px;
+      }
+      #controls > legend {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .forms {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 32px;
+      }
+      form {
+        padding-top: 28px;
+        border-top: 1px solid #cbd6cd;
+      }
+      label {
+        display: grid;
+        gap: 7px;
+        margin-bottom: 16px;
+        font-size: 0.9rem;
+        font-weight: 550;
+      }
+      input,
+      select,
+      button {
+        font: inherit;
+      }
+      input,
+      select {
+        width: 100%;
+        min-height: 44px;
+        padding: 10px 12px;
+        border: 1px solid #8da494;
+        border-radius: 6px;
+        background: #fff;
+        color: #20342b;
+        caret-color: #176b45;
+      }
+      input:hover,
+      select:hover {
+        border-color: #456c54;
+      }
+      button {
+        min-height: 44px;
+        padding: 10px 18px;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        background: #176b45;
+        color: #fff;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #0d5534;
+      }
+      button:active {
+        background: #103e28;
+      }
+      button:disabled,
+      fieldset:disabled button {
+        opacity: 0.5;
+        cursor: wait;
+      }
+      input:disabled,
+      select:disabled {
+        background: #eaf0e9;
+        color: #526b5a;
+      }
+      .sign-out {
+        margin-top: 32px;
+        padding-top: 24px;
+        border-top: 1px solid #cbd6cd;
+        display: flex;
+        align-items: center;
+        gap: 20px;
+      }
+      .sign-out p {
+        margin: 0;
+        font-size: 0.9rem;
+      }
+      #sign-out {
+        background: transparent;
+        border-color: #8da494;
+        color: #20342b;
+        white-space: nowrap;
+      }
+      #sign-out:hover {
+        background: #eaf0e9;
+      }
+      footer {
+        margin-top: 40px;
+        color: #45604f;
+        font-size: 0.85rem;
+      }
+      footer p {
+        margin-bottom: 8px;
+      }
+      @media (max-width: 600px) {
+        main {
+          padding: 28px 18px;
+        }
+        .forms {
+          grid-template-columns: 1fr;
+          gap: 28px;
+        }
+        .summary {
+          padding: 20px;
+          gap: 20px;
+        }
+        .sign-out {
+          align-items: flex-start;
+          flex-direction: column;
+          gap: 12px;
+        }
+      }
+    </style>
   </head>
   <body>
     <main>
-      <h1>Switchfrog Better Auth example</h1>
+      <header>
+        <h1>Switchfrog Better Auth example</h1>
+        <p>Create an account, switch organizations, and watch identity follow this tab.</p>
+        <a href="https://github.com/switchfrog/switchfrog-better-auth#readme">Integration guide</a>
+      </header>
+      <dl class="summary" aria-label="Current state">
+        <div>
+          <dt>Authentication</dt>
+          <dd id="auth-state">Checking session</dd>
+        </div>
+        <div>
+          <dt>Active organization</dt>
+          <dd id="organization-state">None</dd>
+        </div>
+        <div>
+          <dt>Collection</dt>
+          <dd id="collection-state">Waiting for SDK</dd>
+        </div>
+      </dl>
       <output id="status" aria-live="polite">Loading configuration.</output>
       <fieldset id="consent-demo" hidden>
         <legend>Consent bridge demo</legend>
-        <p>This selector stands in for a CMP decision. It is not consent evidence.</p>
-        <label>Collection permission
+        <p>
+          Choose whether collection is allowed. You can withdraw and allow again while staying
+          signed in. This selector demonstrates CMP wiring; it is not consent evidence.
+        </p>
+        <label
+          >Collection permission
           <select id="collection-permission">
             <option value="" disabled selected>No decision yet</option>
             <option value="allowed">Allow</option>
@@ -23,36 +266,86 @@
       </fieldset>
       <fieldset id="controls" disabled>
         <legend>Account and organization</legend>
-        <form id="sign-up">
-          <h2>Create account</h2>
-          <label>Name <input id="sign-up-name" name="name" required></label>
-          <label>Email <input id="sign-up-email" name="email" type="email" required></label>
-          <label>Password <input id="sign-up-password" name="password" type="password" minlength="8" required></label>
-          <button type="submit">Create account</button>
-        </form>
-        <form id="sign-in">
-          <h2>Sign in</h2>
-          <label>Email <input id="sign-in-email" name="email" type="email" required></label>
-          <label>Password <input id="sign-in-password" name="password" type="password" required></label>
-          <button type="submit">Sign in</button>
-        </form>
-        <form id="organization">
-          <h2>Create organization</h2>
-          <label>Name <input id="organization-name" name="name" required></label>
-          <label>Slug <input id="organization-slug" name="slug" required></label>
-          <button type="submit">Create organization</button>
-        </form>
-        <form id="active-organization-form">
-          <h2>Active organization</h2>
-          <label>Organization
-            <select id="active-organization" name="organizationId" required>
-              <option value="">Select an organization</option>
-            </select>
-          </label>
-          <button type="submit">Set active organization</button>
-        </form>
-        <button id="sign-out" type="button">Sign out</button>
+        <div class="forms">
+          <form id="sign-up">
+            <h2>Create account</h2>
+            <label>Name <input id="sign-up-name" name="name" autocomplete="name" required /></label>
+            <label
+              >Email
+              <input id="sign-up-email" name="email" type="email" autocomplete="email" required
+            /></label>
+            <label
+              >Password
+              <input
+                id="sign-up-password"
+                name="password"
+                type="password"
+                autocomplete="new-password"
+                minlength="8"
+                required
+            /></label>
+            <button type="submit">Create account</button>
+          </form>
+          <form id="sign-in">
+            <h2>Sign in</h2>
+            <label
+              >Email
+              <input id="sign-in-email" name="email" type="email" autocomplete="email" required
+            /></label>
+            <label
+              >Password
+              <input
+                id="sign-in-password"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                required
+            /></label>
+            <button type="submit">Sign in</button>
+          </form>
+          <form id="organization">
+            <h2>Create organization</h2>
+            <label
+              >Name <input id="organization-name" name="name" autocomplete="organization" required
+            /></label>
+            <label
+              >Slug
+              <input
+                id="organization-slug"
+                name="slug"
+                autocapitalize="none"
+                spellcheck="false"
+                required
+            /></label>
+            <button type="submit">Create organization</button>
+          </form>
+          <form id="active-organization-form">
+            <h2>Active organization</h2>
+            <label
+              >Organization
+              <select id="active-organization" name="organizationId" required>
+                <option value="">Select an organization</option>
+              </select>
+            </label>
+            <button type="submit">Set active organization</button>
+          </form>
+        </div>
+        <div class="sign-out">
+          <button id="sign-out" type="button">Sign out</button>
+          <p>
+            Signing out starts a new anonymous Switchfrog Session shared by tabs on this origin.
+          </p>
+        </div>
       </fieldset>
+      <footer>
+        <p>
+          Accounts and organizations live in memory and disappear when the example server stops. Use
+          test credentials.
+        </p>
+        <p>
+          <a href="/?consent-demo">Try consent control</a> · <a href="/">Automatic collection</a>
+        </p>
+      </footer>
     </main>
     <script type="module" src="/client.js"></script>
   </body>
