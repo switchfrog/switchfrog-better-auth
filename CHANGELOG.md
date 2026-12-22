@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
 
 - Support Switchfrog SDK v2 through `authClient.switchfrog.attach(Switchfrog)`. The returned function detaches the adapter.
 - Verify identity directly through `POST /v2/identify` and request server confirmation of the browser Session token once when the server indicates that retry is possible.

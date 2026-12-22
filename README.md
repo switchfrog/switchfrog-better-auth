@@ -6,7 +6,7 @@ Requires Switchfrog SDK v2, Better Auth 1.7.17 or later in 1.x, and Node 22.14 o
 
 ## Install the adapter
 
-From a checkout of this v2 source, use the Node and pnpm versions pinned in the repository to build the installable tarball:
+To install from [the v2 source](https://github.com/switchfrog/switchfrog-better-auth), build a tarball in the checkout using the Node and pnpm versions pinned in the repository:
 
 ```sh
 pnpm install --frozen-lockfile
@@ -19,7 +19,7 @@ In your Better Auth application, install the resulting file:
 npm install /path/to/switchfrog-better-auth-0.1.0.tgz
 ```
 
-Once version 0.1.0 is on the npm registry, you can use `npm install @switchfrog/better-auth@0.1.0` directly. The plugin works with the hosted Switchfrog browser SDK and verifies identity through the v2 HTTP API. Neither the Browser nor Server SDK npm package is required.
+If version 0.1.0 is available on npm, you can instead run `npm install @switchfrog/better-auth@0.1.0`. The adapter works with the hosted Switchfrog browser SDK and verifies identity through the v2 HTTP API. Neither the Browser nor Server SDK npm package is required.
 
 ## Add the plugins
 
@@ -55,22 +55,23 @@ script.src = "https://api.switchfrog.com/sdk/v2.js";
 script.async = true;
 script.onload = () => {
   const sdk = window.Switchfrog;
+  if (!sdk) return;
   sdk.init("sf_pk_your_publishable_key");
   authClient.switchfrog.attach(sdk);
 };
 document.head.appendChild(script);
 ```
 
-If your application already initializes the SDK, call `authClient.switchfrog.attach(sdk)` there. Keep the adapter attached during temporary collection pauses. Call the returned detach function on teardown or before switching Sites.
+If your application already initializes the SDK, call `authClient.switchfrog.attach(sdk)` there instead. Keep the adapter attached during temporary collection pauses. Call the returned detach function on teardown. To switch Sites, also call `sdk.close()` before initializing the next Site.
 
 ### Optional npm browser loader
 
-When your application uses `@switchfrog/browser`, the loader exposes the same SDK object. Use one browser initializer per page.
+Use this alternative only if your application already has `@switchfrog/browser`. Otherwise, use the hosted script above. Handle loader failures separately from sign-in so they don't block authentication.
 
 ```ts
 import { loadSwitchfrog } from "@switchfrog/browser";
 
-const sdk = await loadSwitchfrog();
+const sdk = await loadSwitchfrog().catch(() => null);
 if (sdk) {
   sdk.init("sf_pk_your_publishable_key");
   authClient.switchfrog.attach(sdk);
@@ -79,10 +80,13 @@ if (sdk) {
 
 ### React and Next.js
 
-Create the auth client with `better-auth/react`. In the client component that owns the integration, attach in an effect and return its cleanup.
+Create the auth client with `better-auth/react`. If a Client Component owns the attachment, pass it the initialized SDK through React state instead of attaching in the script's load callback. Start with `sdk` set to `null` and update it after `sdk.init()` runs.
 
 ```tsx
-useEffect(() => authClient.switchfrog.attach(Switchfrog), []);
+useEffect(() => {
+  if (!sdk) return;
+  return authClient.switchfrog.attach(sdk);
+}, [sdk]);
 ```
 
 ### Vue and Nuxt
@@ -95,11 +99,11 @@ Use the [CMP integration example](https://docs.switchfrog.com/sdk/consent-and-st
 
 ## Identity behavior
 
-The adapter sends the Better Auth user ID. If you use the Better Auth Organization plugin, it also sends the active Organization ID as the Switchfrog Account ID after the server confirms membership. During impersonation, the original actor is the Switchfrog user and membership is checked for the effective user.
+The browser declares the Better Auth user ID and, if you use the Organization plugin, the active Organization ID as the Switchfrog Account ID. These values are unverified until the server checks the Better Auth session and active organization membership and verifies the association with Switchfrog. During impersonation, the original actor is the Switchfrog user and membership is checked for the effective user.
 
 By default, signing out resets the current Session's signed-in identity. To start a new anonymous Session when someone signs out on a shared device, configure `switchfrogClient({ resetSessionOnSignOut: true })`.
 
-The adapter leaves collection to Switchfrog and your consent manager. Its server endpoint requires a current Better Auth session and checks that it still matches the identity the browser observed. If the server requests Session confirmation, the adapter awaits one forced token refresh and retries the identity check once with any confirmed token.
+If the server requests Session confirmation, the adapter awaits one forced token refresh and retries the identity check once with any confirmed token.
 
 ## Options
 

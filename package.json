@@ -1,8 +1,18 @@
 {
   "name": "@switchfrog/better-auth",
   "version": "0.1.0",
-  "description": "Switchfrog SDK v2 identity integration for Better Auth",
+  "description": "Switchfrog SDK v2 identity integration for Better Auth to associate signed-in users with browser-session assessments",
+  "author": "Switchfrog",
   "license": "Apache-2.0",
+  "keywords": [
+    "switchfrog",
+    "better-auth",
+    "authentication",
+    "ai-agents",
+    "agent-detection",
+    "session-verification",
+    "typescript"
+  ],
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -23,7 +33,7 @@
     "build": "tsdown",
     "dev": "pnpm build && tsc --project example/tsconfig.json && tsdown --config example/tsdown.config.mjs && node --env-file-if-exists=.env --import tsx example/server.ts",
     "test": "vitest run --no-fsModuleCache tests/server.spec.ts tests/client-v2.spec.ts tests/client-types.spec.ts tests/example-auth.spec.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc -b --incremental --noEmit",
     "smoke:canary": "tsx --test tests/package-golden-path.spec.ts",
     "verify:package": "tsx --test tests/package-golden-path.spec.ts",
     "verify": "pnpm typecheck && pnpm test && pnpm verify:package",
