@@ -21,6 +21,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.14.0
+          package-manager-cache: false
       - name: Retain minimum consumer runtime and verified archive path
         run: |
           printf '%s\n' "SWITCHFROG_BETTER_AUTH_NODE22=$(command -v node)" >> "$GITHUB_ENV"
@@ -28,6 +29,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          package-manager-cache: false
           registry-url: https://registry.npmjs.org
       - name: Require a matching version tag
         run: |
@@ -38,9 +40,9 @@ jobs:
           assert.equal(process.env.GITHUB_REF_TYPE, 'tag', 'Dispatch this workflow on a version tag.');
           assert.equal(process.env.GITHUB_REF_NAME, `v${version}`, 'The tag must match package.json.');
           JS
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm exec playwright install --with-deps chromium
       - name: Verify the release artifact
         run: SWITCHFROG_BETTER_AUTH_OUTPUT_TARBALL="$VERIFIED_PACKAGE" pnpm verify
       - name: Publish the verified artifact
-        run: npm publish "$VERIFIED_PACKAGE" --access public --provenance
+        run: npm publish "$VERIFIED_PACKAGE" --ignore-scripts --access public --provenance

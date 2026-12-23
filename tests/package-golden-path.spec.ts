@@ -2451,9 +2451,13 @@ function packLocalPackage(tempRoot: string, sharedStore: string): string {
     sourceRoot,
     { CI: "true" },
   );
+  const nativeTypescriptVersion = /^npm:typescript@(7\.\S+)$/.exec(
+    packageManifest.devDependencies["@typescript/native"] ?? "",
+  )?.[1];
+  assert.ok(nativeTypescriptVersion, "package must pin TypeScript 7 for @typescript/native");
   assert.equal(
     runCommand(join(sourceRoot, "node_modules", ".bin", "tsc"), ["--version"], sourceRoot).trim(),
-    "Version 7.0.2",
+    `Version ${nativeTypescriptVersion}`,
     "standalone package must select the native compiler",
   );
   assert.equal(
